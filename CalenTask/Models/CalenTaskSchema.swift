@@ -180,3 +180,14 @@ enum CalenTaskSchemaV12: VersionedSchema {
         CalenTaskSchemaV2.models
     }
 }
+
+/// V13 (#20): aggiunge `TodoTask.recurrenceRuleData`, la regola di
+/// ricorrenza completa (RRULE-like) serializzata. Solo una proprietà
+/// opzionale nuova.
+enum CalenTaskSchemaV13: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(13, 0, 0) }
+
+    static var models: [any PersistentModel.Type] {
+        CalenTaskSchemaV2.models
+    }
+}

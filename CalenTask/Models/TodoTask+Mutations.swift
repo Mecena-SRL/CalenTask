@@ -115,6 +115,24 @@ extension TodoTask {
 
     // MARK: Recurrence
 
+    /// #20 — Imposta (o rimuove) la regola di ricorrenza avanzata tenendo
+    /// allineati i campi della ricorrenza semplice. Non tocca nulla se invariata.
+    @MainActor
+    func setRecurrenceRule(_ rule: RecurrenceRule?) {
+        guard rule != recurrenceRule else { return }
+        recurrenceRule = rule
+        if let rule {
+            recurrenceFrequency = rule.frequency
+            recurrenceInterval = max(1, rule.interval)
+            recurrenceEndAt = rule.until
+        } else {
+            recurrenceFrequency = nil
+            recurrenceInterval = 0
+            recurrenceEndAt = nil
+        }
+        touch()
+    }
+
     /// On completion of a recurring item, create the next occurrence.
     /// `.fixed` advances from the scheduled date; `.afterCompletion` from now.
     @MainActor

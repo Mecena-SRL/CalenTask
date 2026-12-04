@@ -46,6 +46,10 @@ final class TodoTask {
     /// 28/03. nil ⇒ la serie non ha ancora generato occorrenze.
     /// CalenTaskSchemaV11.
     var recurrenceAnchorAt: Date?
+    /// #20 — Regola completa in stile RRULE (JSON di `RecurrenceRule`).
+    /// nil ⇒ vale la ricorrenza semplice (frequenza + intervallo).
+    /// CalenTaskSchemaV13.
+    var recurrenceRuleData: Data?
 
     /// Template tasks/phases are blueprints: excluded from every operational
     /// list, instantiated on demand (D13).
@@ -147,6 +151,12 @@ final class TodoTask {
     }
 
     var hasRecurrence: Bool { recurrenceFrequencyRaw != nil }
+
+    /// #20 — Regola avanzata decodificata; nil se assente o illeggibile.
+    var recurrenceRule: RecurrenceRule? {
+        get { recurrenceRuleData.flatMap { try? JSONDecoder().decode(RecurrenceRule.self, from: $0) } }
+        set { recurrenceRuleData = newValue.flatMap { try? JSONEncoder().encode($0) } }
+    }
 
     var videoCallURL: URL? {
         get { videoCallURLString.flatMap(URL.init(string:)) }
