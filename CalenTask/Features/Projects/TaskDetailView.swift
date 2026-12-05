@@ -24,6 +24,9 @@ struct TaskDetailView: View {
     private var people: [UserProfile]
 
     @State private var newSubtaskTitle = ""
+    /// #20 — editor della regola di ricorrenza avanzata.
+    @State private var showRecurrenceEditor = false
+    @State private var draftRule = RecurrenceRule(frequency: .weekly)
 
     /// #3 — Impronta dei campi testuali legati direttamente al modello
     /// (titolo, note, luogo, link). All'uscita si passa dal funnel
@@ -114,6 +117,15 @@ struct TaskDetailView: View {
                     }
                     .menuStyle(.borderlessButton)
                     .fixedSize()
+                }
+
+                Button {
+                    draftRule = task.recurrenceRule
+                        ?? RecurrenceRule(frequency: task.recurrenceFrequency ?? .weekly)
+                    showRecurrenceEditor = true
+                } label: {
+                    Label(task.recurrenceRule?.summary() ?? "Regola avanzata…",
+                          systemImage: "slider.horizontal.3")
                 }
 
                 if task.recurrenceFrequency != nil {
@@ -300,6 +312,32 @@ struct TaskDetailView: View {
             takeTextSnapshot()
         }
         .onDisappear { flushTextEdits() }
+        .sheet(isPresented: $showRecurrenceEditor) {
+            NavigationStack {
+                RecurrenceRuleEditor(rule: $draftRule, start: task.startAt ?? task.dueAt ?? .now)
+                    .navigationTitle("Ricorrenza")
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Annulla") { showRecurrenceEditor = false }
+                        }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Salva") {
+                                task.setRecurrenceRule(draftRule)
+                                showRecurrenceEditor = false
+                            }
+                        }
+                        ToolbarItem(placement: .destructiveAction) {
+                            Button("Rimuovi", role: .destructive) {
+                                task.setRecurrenceRule(nil)
+                                showRecurrenceEditor = false
+                            }
+                        }
+                    }
+            }
+            #if os(macOS)
+            .frame(minWidth: 420, minHeight: 520)
+            #endif
+        }
         .navigationTitle("Attività")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
