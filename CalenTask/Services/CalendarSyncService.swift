@@ -362,6 +362,12 @@ final class CalendarSyncService {
             task.recurrenceInterval = rule.interval
             task.recurrenceMode = .fixed
             task.recurrenceEndAt = rule.recurrenceEnd?.endDate
+            // #20 — regola completa (giorni, posizione, conteggio); EventKit
+            // non ha EXDATE, quindi le eccezioni locali si conservano.
+            if var mapped = RecurrenceRule(eventKit: rule) {
+                mapped.exceptions = task.recurrenceRule?.exceptions ?? []
+                if task.recurrenceRule != mapped { task.recurrenceRule = mapped }
+            }
         }
         task.updatedAt = .now
     }
@@ -482,7 +488,9 @@ final class CalendarSyncService {
         }
         // #2 — un'occorrenza non cambia la regola della serie.
         if span == .futureEvents {
-            if let frequency = task.recurrenceFrequency {
+            if let rule = task.recurrenceRule {
+                event.recurrenceRules = [rule.eventKitRule]
+            } else if let frequency = task.recurrenceFrequency {
                 let end = task.recurrenceEndAt.map { EKRecurrenceEnd(end: $0) }
                 event.recurrenceRules = [EKRecurrenceRule(
                     recurrenceWith: frequency.ekFrequency,
