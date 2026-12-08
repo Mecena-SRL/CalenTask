@@ -28,6 +28,24 @@ final class CalendarSyncService {
     private(set) var lastSyncAt: Date?
     private(set) var lastError: String?
 
+    /// #21 — Calendari di sistema esclusi dall'import (identificatori).
+    /// Gli eventi già importati restano; quelli esclusi non vengono letti e
+    /// non contano come "cancellati" (vedi `remoteEventExists`).
+    static let excludedCalendarsKey = "calendarSyncExcludedIDs"
+
+    static var excludedCalendarIDs: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: excludedCalendarsKey) ?? []) }
+        set { UserDefaults.standard.set(Array(newValue).sorted(), forKey: excludedCalendarsKey) }
+    }
+
+    /// Calendari di sistema che si possono scegliere (ordinati per nome).
+    func availableCalendars() -> [EKCalendar] {
+        guard isAuthorized else { return [] }
+        return store.calendars(for: .event).sorted {
+            $0.title.localizedStandardCompare($1.title) == .orderedAscending
+        }
+    }
+
     var isSyncEnabled: Bool {
         get { UserDefaults.standard.bool(forKey: Self.syncEnabledKey) }
         set { UserDefaults.standard.set(newValue, forKey: Self.syncEnabledKey) }
@@ -92,7 +110,7 @@ final class CalendarSyncService {
         defer { isSyncing = false; lastFinishedAt = .now }
         guard await requestAccessIfNeeded() else { return }
         do {
-            let events = await Self.fetchEvents(in: store, window: syncWindow)
+            let events = await Self.fetchEvents(in: store, window: syncWindow, excluding: Self.excludedCalendarIDs)
             try importEvents(events, in: context, workspaceID: workspaceID, createdBy: createdBy)
             try exportUnsyncedEvents(in: context)
             try store.commit()
@@ -110,12 +128,18 @@ final class CalendarSyncService {
     /// gira fuori dal main thread; sul main resta solo l'applicazione alle task.
     /// In ordine di inizio: la prima occorrenza di ogni serie viene prima.
     nonisolated private static func fetchEvents(
-        in store: EKEventStore, window: (start: Date, end: Date)
+        in store: EKEventStore, window: (start: Date, end: Date),
+        excluding excluded: Set<String>
     ) async -> [EKEvent] {
         let box = EventKitBox(store: store, events: [])
         return await Task.detached(priority: .utility) {
             let store = box.store
-            let predicate = store.predicateForEvents(withStart: window.start, end: window.end, calendars: nil)
+            // nil = tutti; con esclusioni, solo i calendari rimasti.
+            let calendars = excluded.isEmpty
+                ? nil
+                : store.calendars(for: .event).filter { !excluded.contains($0.calendarIdentifier) }
+            if let calendars, calendars.isEmpty { return EventKitBox(store: store, events: []) }
+            let predicate = store.predicateForEvents(withStart: window.start, end: window.end, calendars: calendars)
             let events = store.events(matching: predicate)
                 .sorted { ($0.startDate ?? .distantPast) < ($1.startDate ?? .distantPast) }
             return EventKitBox(store: store, events: events)
