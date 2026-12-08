@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import SwiftData
 import UserNotifications
+import EventKit
 #if canImport(UIKit)
 import UIKit
 #endif
