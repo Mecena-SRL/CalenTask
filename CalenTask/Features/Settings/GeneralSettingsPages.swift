@@ -267,6 +267,7 @@ struct NotificationsSettingsView: View {
 struct SyncSettingsView: View {
     @AppStorage(CalendarSyncService.syncEnabledKey) private var calendarSyncEnabled = false
     @State private var calendarSync = CalendarSyncService.shared
+    @State private var excludedCalendars = CalendarSyncService.excludedCalendarIDs
 
     var body: some View {
         Form {
@@ -305,6 +306,25 @@ struct SyncSettingsView: View {
                 Text("Calendari")
             } footer: {
                 Text("Senza tasto \"sincronizza\": all'apertura del Calendario e a ogni modifica di un evento. Ogni dispositivo sincronizza i propri calendari.")
+            }
+
+            if calendarSyncEnabled && calendarSync.isAuthorized {
+                Section {
+                    ForEach(calendarSync.availableCalendars(), id: \.calendarIdentifier) { calendar in
+                        Toggle(calendar.title, isOn: Binding(
+                            get: { !excludedCalendars.contains(calendar.calendarIdentifier) },
+                            set: { included in
+                                if included { excludedCalendars.remove(calendar.calendarIdentifier) }
+                                else { excludedCalendars.insert(calendar.calendarIdentifier) }
+                                CalendarSyncService.excludedCalendarIDs = excludedCalendars
+                            }
+                        ))
+                    }
+                } header: {
+                    Text("Calendari da importare")
+                } footer: {
+                    Text("Togli compleanni, festività o calendari condivisi che non vuoi tra le attività. Gli eventi già importati restano.")
+                }
             }
         }
         .formStyle(.grouped)
