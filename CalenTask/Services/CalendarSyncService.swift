@@ -38,6 +38,22 @@ final class CalendarSyncService {
         set { UserDefaults.standard.set(Array(newValue).sorted(), forKey: excludedCalendarsKey) }
     }
 
+    /// #21 — Calendario di destinazione per gli eventi nuovi esportati
+    /// (vuoto = predefinito di sistema). Una task con calendario proprio lo mantiene.
+    static let exportCalendarKey = "calendarSyncExportCalendarID"
+
+    static var exportCalendarID: String {
+        get { UserDefaults.standard.string(forKey: exportCalendarKey) ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: exportCalendarKey) }
+    }
+
+    private static func exportCalendar(in store: EKEventStore) -> EKCalendar? {
+        let id = exportCalendarID
+        guard !id.isEmpty, let calendar = store.calendar(withIdentifier: id),
+              calendar.allowsContentModifications else { return nil }
+        return calendar
+    }
+
     /// Calendari di sistema che si possono scegliere (ordinati per nome).
     func availableCalendars() -> [EKCalendar] {
         guard isAuthorized else { return [] }
@@ -494,6 +510,7 @@ final class CalendarSyncService {
             event = EKEvent(eventStore: store)
             event.calendar = task.calendarIdentifier
                 .flatMap { store.calendar(withIdentifier: $0) }
+                ?? Self.exportCalendar(in: store)
                 ?? store.defaultCalendarForNewEvents
         }
 
