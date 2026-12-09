@@ -269,6 +269,7 @@ struct SyncSettingsView: View {
     @AppStorage(CalendarSyncService.syncEnabledKey) private var calendarSyncEnabled = false
     @State private var calendarSync = CalendarSyncService.shared
     @State private var excludedCalendars = CalendarSyncService.excludedCalendarIDs
+    @State private var exportCalendarID = CalendarSyncService.exportCalendarID
 
     var body: some View {
         Form {
@@ -325,6 +326,23 @@ struct SyncSettingsView: View {
                     Text("Calendari da importare")
                 } footer: {
                     Text("Togli compleanni, festività o calendari condivisi che non vuoi tra le attività. Gli eventi già importati restano.")
+                }
+
+                Section {
+                    Picker("Calendario", selection: $exportCalendarID) {
+                        Text("Predefinito di sistema").tag("")
+                        ForEach(calendarSync.availableCalendars().filter(\.allowsContentModifications),
+                                id: \.calendarIdentifier) { calendar in
+                            Text(calendar.title).tag(calendar.calendarIdentifier)
+                        }
+                    }
+                    .onChange(of: exportCalendarID) { _, new in
+                        CalendarSyncService.exportCalendarID = new
+                    }
+                } header: {
+                    Text("Calendario di destinazione")
+                } footer: {
+                    Text("Dove finiscono gli eventi nuovi creati in CalenTask. Quelli già esportati restano dove sono.")
                 }
             }
         }
