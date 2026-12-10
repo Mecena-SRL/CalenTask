@@ -38,6 +38,26 @@ final class CalendarSyncService {
         set { UserDefaults.standard.set(Array(newValue).sorted(), forKey: excludedCalendarsKey) }
     }
 
+    /// #21 — Spazio di destinazione per calendario (id calendario → id spazio).
+    /// Vale per gli eventi NUOVI importati; senza voce, lo spazio predefinito.
+    static let calendarWorkspacesKey = "calendarSyncWorkspaceByCalendar"
+
+    static var workspaceByCalendar: [String: String] {
+        get { UserDefaults.standard.dictionary(forKey: calendarWorkspacesKey) as? [String: String] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: calendarWorkspacesKey) }
+    }
+
+    /// Spazio per un evento di `calendarID`: quello mappato se esiste ancora
+    /// tra `validIDs`, altrimenti `fallback`.
+    static func workspaceID(
+        forCalendar calendarID: String?, mapping: [String: String],
+        validIDs: Set<UUID>, fallback: UUID
+    ) -> UUID {
+        guard let calendarID, let raw = mapping[calendarID],
+              let id = UUID(uuidString: raw), validIDs.contains(id) else { return fallback }
+        return id
+    }
+
     /// #21 — Calendario di destinazione per gli eventi nuovi esportati
     /// (vuoto = predefinito di sistema). Una task con calendario proprio lo mantiene.
     static let exportCalendarKey = "calendarSyncExportCalendarID"
@@ -178,6 +198,10 @@ final class CalendarSyncService {
         defer { isApplyingRemote = false }
 
         let appSeries = try appOwnedSeries(in: events, context: context)
+        let mapping = Self.workspaceByCalendar
+        let validWorkspaces: Set<UUID> = mapping.isEmpty ? [] : Set(
+            ((try? context.fetch(FetchDescriptor<Workspace>(predicate: #Predicate { $0.deletedAt == nil }))) ?? [])
+                .map(\.id))
 
         var seenKeys = Set<String>()
         for event in events {
@@ -196,7 +220,9 @@ final class CalendarSyncService {
                 }
             } else {
                 let task = TodoTask(
-                    workspaceID: workspaceID,
+                    workspaceID: Self.workspaceID(
+                        forCalendar: event.calendar?.calendarIdentifier, mapping: mapping,
+                        validIDs: validWorkspaces, fallback: workspaceID),
                     title: event.title ?? "Evento",
                     kind: .event,
                     createdByID: createdBy
