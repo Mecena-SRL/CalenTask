@@ -270,6 +270,9 @@ struct SyncSettingsView: View {
     @State private var calendarSync = CalendarSyncService.shared
     @State private var excludedCalendars = CalendarSyncService.excludedCalendarIDs
     @State private var exportCalendarID = CalendarSyncService.exportCalendarID
+    @State private var workspaceByCalendar = CalendarSyncService.workspaceByCalendar
+    @Query(filter: #Predicate<Workspace> { $0.deletedAt == nil }, sort: \Workspace.createdAt)
+    private var workspaces: [Workspace]
 
     var body: some View {
         Form {
@@ -326,6 +329,30 @@ struct SyncSettingsView: View {
                     Text("Calendari da importare")
                 } footer: {
                     Text("Togli compleanni, festività o calendari condivisi che non vuoi tra le attività. Gli eventi già importati restano.")
+                }
+
+                if workspaces.count > 1 {
+                    Section {
+                        ForEach(calendarSync.availableCalendars().filter {
+                            !excludedCalendars.contains($0.calendarIdentifier)
+                        }, id: \.calendarIdentifier) { calendar in
+                            Picker(calendar.title, selection: Binding(
+                                get: { workspaceByCalendar[calendar.calendarIdentifier] ?? "" },
+                                set: { raw in
+                                    if raw.isEmpty { workspaceByCalendar.removeValue(forKey: calendar.calendarIdentifier) }
+                                    else { workspaceByCalendar[calendar.calendarIdentifier] = raw }
+                                    CalendarSyncService.workspaceByCalendar = workspaceByCalendar
+                                }
+                            )) {
+                                Text("Spazio corrente").tag("")
+                                ForEach(workspaces) { Text($0.name).tag($0.id.uuidString) }
+                            }
+                        }
+                    } header: {
+                        Text("Spazio per calendario")
+                    } footer: {
+                        Text("In quale spazio finiscono gli eventi nuovi di ciascun calendario. Quelli già importati restano dove sono.")
+                    }
                 }
 
                 Section {
