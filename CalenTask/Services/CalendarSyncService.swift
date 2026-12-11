@@ -67,6 +67,17 @@ final class CalendarSyncService {
         set { UserDefaults.standard.set(newValue, forKey: exportCalendarKey) }
     }
 
+    /// #21 — Esporta anche i giorni di ripresa (`shootDay`) come eventi.
+    static let exportShootDaysKey = "calendarSyncExportShootDays"
+
+    static var exportsShootDays: Bool {
+        UserDefaults.standard.bool(forKey: exportShootDaysKey)
+    }
+
+    private static func isExportable(_ kind: TaskKind) -> Bool {
+        kind == .event || (kind == .shootDay && exportsShootDays)
+    }
+
     private static func exportCalendar(in store: EKEventStore) -> EKCalendar? {
         let id = exportCalendarID
         guard !id.isEmpty, let calendar = store.calendar(withIdentifier: id),
@@ -455,9 +466,10 @@ final class CalendarSyncService {
     /// .event tasks born in the app (no identifier yet) get pushed on sync.
     private func exportUnsyncedEvents(in context: ModelContext) throws {
         let eventRaw = TaskKind.event.rawValue
+        let shootRaw = Self.exportsShootDays ? TaskKind.shootDay.rawValue : eventRaw
         let descriptor = FetchDescriptor<TodoTask>(
             predicate: #Predicate {
-                $0.kindRaw == eventRaw && $0.eventIdentifier == nil
+                ($0.kindRaw == eventRaw || $0.kindRaw == shootRaw) && $0.eventIdentifier == nil
                     && $0.deletedAt == nil && !$0.isTemplate
             }
         )
@@ -470,7 +482,7 @@ final class CalendarSyncService {
     /// task is a synced/syncable event and sync is on.
     func pushIfNeeded(task: TodoTask) {
         guard isSyncEnabled, isAuthorized, !isApplyingRemote,
-              task.kind == .event, !task.isTemplate
+              Self.isExportable(task.kind), !task.isTemplate
         else { return }
 
         // #3 — coalescing: un DatePicker o un drag producono decine di
