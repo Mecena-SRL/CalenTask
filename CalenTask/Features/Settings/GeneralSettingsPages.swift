@@ -267,6 +267,7 @@ struct NotificationsSettingsView: View {
 
 struct SyncSettingsView: View {
     @AppStorage(CalendarSyncService.syncEnabledKey) private var calendarSyncEnabled = false
+    @AppStorage(CalendarSyncService.exportShootDaysKey) private var exportShootDays = false
     @State private var calendarSync = CalendarSyncService.shared
     @State private var excludedCalendars = CalendarSyncService.excludedCalendarIDs
     @State private var exportCalendarID = CalendarSyncService.exportCalendarID
@@ -293,6 +294,14 @@ struct SyncSettingsView: View {
                     systemImage: "calendar.badge.clock", tint: AppModule.calendar.tint,
                     isOn: $calendarSyncEnabled
                 )
+                if calendarSyncEnabled {
+                    SettingsToggleRow(
+                        title: "Esporta i giorni di ripresa",
+                        detail: "I giorni di ripresa compaiono in Calendario come eventi.",
+                        systemImage: "film", tint: AppModule.calendar.tint,
+                        isOn: $exportShootDays
+                    )
+                }
                 if calendarSyncEnabled && !calendarSync.isAuthorized {
                     Button("Consenti l'accesso ai calendari") {
                         Task { await calendarSync.requestAccessIfNeeded() }
