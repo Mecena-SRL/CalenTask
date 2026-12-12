@@ -481,13 +481,11 @@ final class CalendarSyncService {
 
     /// .event tasks born in the app (no identifier yet) get pushed on sync.
     private func exportUnsyncedEvents(in context: ModelContext) throws {
-        let eventRaw = TaskKind.event.rawValue
-        let shootRaw = Self.exportsShootDays ? TaskKind.shootDay.rawValue : eventRaw
-        let taskRaw = Self.exportsTimedTasks ? TaskKind.task.rawValue : eventRaw
+        // Predicato semplice (il type-checker soffre con troppi `||`): il
+        // tipo si filtra in memoria sulle sole task non ancora collegate.
         let descriptor = FetchDescriptor<TodoTask>(
             predicate: #Predicate {
-                ($0.kindRaw == eventRaw || $0.kindRaw == shootRaw || $0.kindRaw == taskRaw)
-                    && $0.eventIdentifier == nil && $0.startAt != nil
+                $0.eventIdentifier == nil && $0.startAt != nil
                     && $0.deletedAt == nil && !$0.isTemplate
             }
         )
