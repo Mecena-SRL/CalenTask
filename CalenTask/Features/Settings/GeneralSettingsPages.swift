@@ -268,6 +268,7 @@ struct NotificationsSettingsView: View {
 struct SyncSettingsView: View {
     @AppStorage(CalendarSyncService.syncEnabledKey) private var calendarSyncEnabled = false
     @AppStorage(CalendarSyncService.exportShootDaysKey) private var exportShootDays = false
+    @AppStorage(CalendarSyncService.exportTimedTasksKey) private var exportTimedTasks = false
     @State private var calendarSync = CalendarSyncService.shared
     @State private var excludedCalendars = CalendarSyncService.excludedCalendarIDs
     @State private var exportCalendarID = CalendarSyncService.exportCalendarID
@@ -300,6 +301,12 @@ struct SyncSettingsView: View {
                         detail: "I giorni di ripresa compaiono in Calendario come eventi.",
                         systemImage: "film", tint: AppModule.calendar.tint,
                         isOn: $exportShootDays
+                    )
+                    SettingsToggleRow(
+                        title: "Esporta le task con orario",
+                        detail: "Le task con data e ora di inizio compaiono in Calendario come eventi.",
+                        systemImage: "clock", tint: AppModule.calendar.tint,
+                        isOn: $exportTimedTasks
                     )
                 }
                 if calendarSyncEnabled && !calendarSync.isAuthorized {

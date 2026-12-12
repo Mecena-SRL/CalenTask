@@ -17,4 +17,19 @@ struct CalendarWorkspaceMappingTests {
         #expect(resolve("cal-x") == fallback)
         #expect(resolve(nil) == fallback)
     }
+
+    @Test func timedTasksExportOnlyWhenEnabled() {
+        let key = CalendarSyncService.exportTimedTasksKey
+        let old = UserDefaults.standard.object(forKey: key)
+        defer { UserDefaults.standard.set(old, forKey: key) }
+
+        UserDefaults.standard.set(false, forKey: key)
+        #expect(!CalendarSyncService.isExportable(kind: .task, hasStart: true, allDay: false))
+        UserDefaults.standard.set(true, forKey: key)
+        #expect(CalendarSyncService.isExportable(kind: .task, hasStart: true, allDay: false))
+        #expect(!CalendarSyncService.isExportable(kind: .task, hasStart: true, allDay: true))
+        #expect(!CalendarSyncService.isExportable(kind: .task, hasStart: false, allDay: false))
+        #expect(!CalendarSyncService.isExportable(kind: .reminder, hasStart: true, allDay: false))
+        #expect(CalendarSyncService.isExportable(kind: .event, hasStart: true, allDay: false))
+    }
 }

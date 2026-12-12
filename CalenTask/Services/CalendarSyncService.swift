@@ -74,8 +74,24 @@ final class CalendarSyncService {
         UserDefaults.standard.bool(forKey: exportShootDaysKey)
     }
 
-    private static func isExportable(_ kind: TaskKind) -> Bool {
-        kind == .event || (kind == .shootDay && exportsShootDays)
+    /// #21 — Esporta anche le task con orario (`startAt` e non "tutto il giorno").
+    static let exportTimedTasksKey = "calendarSyncExportTimedTasks"
+
+    static var exportsTimedTasks: Bool {
+        UserDefaults.standard.bool(forKey: exportTimedTasksKey)
+    }
+
+    static func isExportable(kind: TaskKind, hasStart: Bool, allDay: Bool) -> Bool {
+        switch kind {
+        case .event: true
+        case .shootDay: exportsShootDays
+        case .task: exportsTimedTasks && hasStart && !allDay
+        default: false
+        }
+    }
+
+    private static func isExportable(_ task: TodoTask) -> Bool {
+        isExportable(kind: task.kind, hasStart: task.startAt != nil, allDay: task.allDay)
     }
 
     private static func exportCalendar(in store: EKEventStore) -> EKCalendar? {
@@ -465,15 +481,14 @@ final class CalendarSyncService {
 
     /// .event tasks born in the app (no identifier yet) get pushed on sync.
     private func exportUnsyncedEvents(in context: ModelContext) throws {
-        let eventRaw = TaskKind.event.rawValue
-        let shootRaw = Self.exportsShootDays ? TaskKind.shootDay.rawValue : eventRaw
+        // Predicato semplice (il type-checker soffre con troppi `||`): il
+        // tipo si filtra in memoria sulle sole task non ancora collegate.
         let descriptor = FetchDescriptor<TodoTask>(
             predicate: #Predicate {
-                ($0.kindRaw == eventRaw || $0.kindRaw == shootRaw) && $0.eventIdentifier == nil
-                    && $0.deletedAt == nil && !$0.isTemplate
+                $0.eventIdentifier == nil && $0.deletedAt == nil && !$0.isTemplate
             }
         )
-        for task in try context.fetch(descriptor) where task.startAt != nil {
+        for task in try context.fetch(descriptor) where Self.isExportable(task) && task.startAt != nil {
             try push(task)
         }
     }
@@ -482,7 +497,7 @@ final class CalendarSyncService {
     /// task is a synced/syncable event and sync is on.
     func pushIfNeeded(task: TodoTask) {
         guard isSyncEnabled, isAuthorized, !isApplyingRemote,
-              Self.isExportable(task.kind), !task.isTemplate
+              Self.isExportable(task), !task.isTemplate
         else { return }
 
         // #3 — coalescing: un DatePicker o un drag producono decine di
