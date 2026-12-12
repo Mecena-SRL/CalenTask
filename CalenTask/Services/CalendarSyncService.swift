@@ -485,11 +485,10 @@ final class CalendarSyncService {
         // tipo si filtra in memoria sulle sole task non ancora collegate.
         let descriptor = FetchDescriptor<TodoTask>(
             predicate: #Predicate {
-                $0.eventIdentifier == nil && $0.startAt != nil
-                    && $0.deletedAt == nil && !$0.isTemplate
+                $0.eventIdentifier == nil && $0.deletedAt == nil && !$0.isTemplate
             }
         )
-        for task in try context.fetch(descriptor) where Self.isExportable(task) {
+        for task in try context.fetch(descriptor) where Self.isExportable(task) && task.startAt != nil {
             try push(task)
         }
     }
