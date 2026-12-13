@@ -2,6 +2,7 @@ import Foundation
 import EventKit
 import SwiftData
 import Observation
+import os
 
 /// EventKit bridge (D10): reads and writes the system calendars — which
 /// include any Google/Exchange accounts configured on the device.
@@ -27,6 +28,9 @@ final class CalendarSyncService {
     private(set) var isAuthorized = false
     private(set) var lastSyncAt: Date?
     private(set) var lastError: String?
+    /// #21 — Conflitti dell'ultima sync: task cambiata sia qui sia nel
+    /// calendario dopo la sync precedente. Vince la modifica più recente.
+    private(set) var lastConflictCount = 0
 
     /// #21 — Calendari di sistema esclusi dall'import (identificatori).
     /// Gli eventi già importati restano; quelli esclusi non vengono letti e
@@ -79,6 +83,12 @@ final class CalendarSyncService {
 
     static var exportsTimedTasks: Bool {
         UserDefaults.standard.bool(forKey: exportTimedTasksKey)
+    }
+
+    /// #21 — Conflitto: entrambe le parti cambiate dopo l'ultima sync.
+    static func isConflict(localUpdatedAt: Date, remoteStamp: Date, lastSync: Date?) -> Bool {
+        guard let lastSync else { return false }
+        return localUpdatedAt > lastSync && remoteStamp > lastSync
     }
 
     static func isExportable(kind: TaskKind, hasStart: Bool, allDay: Bool) -> Bool {
@@ -231,6 +241,8 @@ final class CalendarSyncService {
                 .map(\.id))
 
         var seenKeys = Set<String>()
+        var conflicts = 0
+        defer { lastConflictCount = conflicts }
         for event in events {
             guard let identifier = event.eventIdentifier else { continue }
             // #2 — le serie del calendario si importano occorrenza per
@@ -242,6 +254,11 @@ final class CalendarSyncService {
             if let task = try linkedTask(forKey: key, event: event, isOccurrence: isOccurrence, in: context) {
                 guard task.deletedAt == nil else { continue }
                 let remoteStamp = event.lastModifiedDate ?? .distantPast
+                if Self.isConflict(localUpdatedAt: task.updatedAt, remoteStamp: remoteStamp, lastSync: lastSyncAt) {
+                    conflicts += 1
+                    let winner = remoteStamp > task.updatedAt ? "calendario" : "locale"
+                    Log.store.notice("Conflitto sync calendario su \(task.id.uuidString, privacy: .public): vince \(winner, privacy: .public)")
+                }
                 if remoteStamp > task.updatedAt || (isOccurrence && task.hasRecurrence) {
                     apply(event, to: task, asOccurrence: isOccurrence)
                 }

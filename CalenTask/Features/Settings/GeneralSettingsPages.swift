@@ -318,6 +318,10 @@ struct SyncSettingsView: View {
                     LabeledContent("Ultima sincronizzazione",
                                    value: lastSyncAt.formatted(.relative(presentation: .named)))
                 }
+                if calendarSync.lastConflictCount > 0 {
+                    LabeledContent("Conflitti risolti",
+                                   value: "\(calendarSync.lastConflictCount) (vince la modifica più recente)")
+                }
                 if let lastError = calendarSync.lastError {
                     Label(lastError, systemImage: "exclamationmark.triangle.fill")
                         .font(.dsCaption)
