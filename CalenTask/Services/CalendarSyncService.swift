@@ -2,6 +2,7 @@ import Foundation
 import EventKit
 import SwiftData
 import Observation
+import os
 
 /// EventKit bridge (D10): reads and writes the system calendars — which
 /// include any Google/Exchange accounts configured on the device.
