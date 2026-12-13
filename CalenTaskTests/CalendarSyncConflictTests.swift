@@ -2,6 +2,7 @@ import Testing
 import Foundation
 @testable import CalenTask
 
+@MainActor
 struct CalendarSyncConflictTests {
     private let sync = Date(timeIntervalSince1970: 1_000)
 
