@@ -18,6 +18,7 @@ extension ModelContext {
             Log.store.error(
                 "Salvataggio fallito: \(String(describing: error), privacy: .public) [\(location, privacy: .public)]"
             )
+            UserErrorCenter.report("Salvataggio non riuscito. Riprova tra poco.")
             return false
         }
     }
