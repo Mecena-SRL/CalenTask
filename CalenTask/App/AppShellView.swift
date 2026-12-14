@@ -8,6 +8,7 @@ import CoreData
 /// width compact (iPhone, iPad in split) → tab + "Sfoglia".
 struct AppShellView: View {
     @Environment(AppRouter.self) private var router
+    private let errors = UserErrorCenter.shared
     @AppStorage(AppConfiguration.storageKey) private var configurationRaw = ""
     private var configuration: AppConfiguration { .decode(configurationRaw) }
     @Environment(\.modelContext) private var modelContext
@@ -82,6 +83,14 @@ struct AppShellView: View {
             }
         }
         .animation(.dsQuick, value: router.deletionNotice)
+        // #17 — errori di salvataggio visibili all'utente.
+        .overlay(alignment: .top) {
+            if let notice = errors.notice {
+                ErrorToast(notice: notice) { errors.dismiss() }
+                    .id(notice.id)
+            }
+        }
+        .animation(.dsQuick, value: errors.notice)
         // La finestra intera, non la split view: la sua larghezza non cambia
         // quando l'inspector entra o esce.
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
