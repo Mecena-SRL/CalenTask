@@ -419,13 +419,13 @@ nonisolated enum UpdateInstaller {
 
     /// Riapre l'app appena questa istanza è uscita.
     static func relaunch(_ appURL: URL) {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", appURL.path]
-        do {
-            try process.run()
-        } catch {
-            Log.app.error("Riapertura dopo l'aggiornamento non riuscita: \(error.localizedDescription, privacy: .public)")
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            #if os(macOS)
+            NSWorkspace.shared.open(appURL)
+            #else
+            await UIApplication.shared.open(appURL)
+            #endif
         }
     }
 
