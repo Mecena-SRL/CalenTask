@@ -20,10 +20,20 @@ enum PreviewSampleData {
             Contact.self, CrewAssignment.self, ProductionScene.self,
         ])
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
-        let container = try! ModelContainer(for: schema, configurations: [config])
+        let container: ModelContainer
+        do {
+            container = try ModelContainer(for: schema, configurations: [config])
+        } catch {
+            fatalError("Impossibile creare il container per la preview: \(error)")
+        }
         let context = container.mainContext
 
-        let (workspace, me) = try! SeedService.ensureSeed(in: context)
+        let (workspace, me): (Workspace, UserProfile)
+        do {
+            (workspace, me) = try SeedService.ensureSeed(in: context)
+        } catch {
+            fatalError("Impossibile creare il seed per la preview: \(error)")
+        }
 
         let project = Project(
             workspaceID: workspace.id, name: "Cortometraggio Aurora",
@@ -67,7 +77,11 @@ enum PreviewSampleData {
             task.project = project
             task.parentTask = phase
         }
-        try! context.save()
+        do {
+            try context.save()
+        } catch {
+            fatalError("Impossibile salvare il contesto di preview: \(error)")
+        }
 
         return Bundle(container: container, workspace: workspace, me: me, project: project, tasks: samples)
     }
