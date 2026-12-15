@@ -25,6 +25,8 @@ struct WidgetSnapshot: Codable {
     var generatedAt: Date
     var dayLabel: String
     var items: [Item]
+    /// #14 — agenda di domani: dopo mezzanotte il widget la mostra come "oggi".
+    var tomorrowItems: [Item]?
     var overdueCount: Int
     var inboxCount: Int
 }
@@ -81,33 +83,37 @@ enum WidgetBridge {
         let open = try context.fetch(FetchDescriptor(predicate: TodoTask.openPredicate))
         let inbox = try context.fetchCount(FetchDescriptor(predicate: TodoTask.inboxPredicate))
 
-        let todayTasks = open
-            .filter { task in
-                let dates = [task.startAt, task.dueAt, task.remindAt].compactMap(\.self)
-                return dates.contains { calendar.isDate($0, inSameDayAs: today) }
-            }
-            .sorted { agendaDate($0) < agendaDate($1) }
+        func agenda(for day: Date) -> [WidgetSnapshot.Item] {
+            open
+                .filter { task in
+                    let dates = [task.startAt, task.dueAt, task.remindAt].compactMap(\.self)
+                    return dates.contains { calendar.isDate($0, inSameDayAs: day) }
+                }
+                .sorted { agendaDate($0) < agendaDate($1) }
+                .prefix(8)
+                .map { task in
+                    WidgetSnapshot.Item(
+                        id: task.id,
+                        title: task.title,
+                        timeLabel: timeLabel(for: task),
+                        colorHex: task.project?.colorHex,
+                        isEvent: task.kind == .event,
+                        isDone: task.isDone
+                    )
+                }
+        }
 
         let overdue = open.filter { task in
             guard let dueAt = task.dueAt else { return false }
             return dueAt < today
         }
-
-        let items = todayTasks.prefix(8).map { task in
-            WidgetSnapshot.Item(
-                id: task.id,
-                title: task.title,
-                timeLabel: timeLabel(for: task),
-                colorHex: task.project?.colorHex,
-                isEvent: task.kind == .event,
-                isDone: task.isDone
-            )
-        }
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today
 
         return WidgetSnapshot(
             generatedAt: now,
             dayLabel: today.formatted(.dateTime.weekday(.wide).day().month(.wide)),
-            items: Array(items),
+            items: agenda(for: today),
+            tomorrowItems: agenda(for: tomorrow),
             overdueCount: overdue.count,
             inboxCount: inbox
         )

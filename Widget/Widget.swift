@@ -18,6 +18,7 @@ struct WidgetSnapshot: Codable {
     var generatedAt: Date
     var dayLabel: String
     var items: [Item]
+    var tomorrowItems: [Item]?
     var overdueCount: Int
     var inboxCount: Int
 }
@@ -101,7 +102,10 @@ struct AgendaWidgetView: View {
     private var snapshot: WidgetSnapshot {
         guard isStale else { return entry.snapshot }
         var current = entry.snapshot
-        current.items = []
+        // Snapshot di ieri: se è di ieri e c'è "domani", ora è "oggi".
+        let wasYesterday = Calendar.current.date(byAdding: .day, value: 1, to: entry.snapshot.generatedAt)
+            .map { Calendar.current.isDate($0, inSameDayAs: entry.date) } ?? false
+        current.items = wasYesterday ? (entry.snapshot.tomorrowItems ?? []) : []
         current.dayLabel = entry.date.formatted(.dateTime.weekday(.wide).day().month(.wide))
         return current
     }
